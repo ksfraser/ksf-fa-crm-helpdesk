@@ -7,11 +7,13 @@ if (file_exists($autoload_path)) { require_once $autoload_path; }
 require_once __DIR__ . '/includes/common.inc';
 require_once __DIR__ . '/includes/events.inc';
 use ksfraser\RelatedTo\DTO\RelatedRecordDto;
-define('SS_ksf_FA_CRM_Helpdesk', 197 << 8);
+if (!defined('SS_CRM')) {
+    define('SS_CRM', 114 << 8);
+}
 if (!defined('SA_CRM_HELPDESK_VIEW')) {
-    define('SA_CRM_HELPDESK_VIEW', SS_ksf_FA_CRM_Helpdesk | 1);
-    define('SA_CRM_HELPDESK_MANAGE', SS_ksf_FA_CRM_Helpdesk | 2);
-    define('SA_CRM_HELPDESK_ADMIN', SS_ksf_FA_CRM_Helpdesk | 3);
+    define('SA_CRM_HELPDESK_VIEW', SS_CRM | 42);
+    define('SA_CRM_HELPDESK_MANAGE', SS_CRM | 43);
+    define('SA_CRM_HELPDESK_ADMIN', SS_CRM | 44);
 }
 class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST');
@@ -20,7 +22,7 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     function install_tabs($app) { }
     function install_options($app) { }
     function install_access() {
-        $security_sections[SS_ksf_FA_CRM_Helpdesk] = _("Helpdesk");
+        $security_sections[SS_CRM] = _("CRM Management");
         $security_areas['SA_CRM_HELPDESK_VIEW'] = array(SA_CRM_HELPDESK_VIEW, _("View helpdesk cases"));
         $security_areas['SA_CRM_HELPDESK_MANAGE'] = array(SA_CRM_HELPDESK_MANAGE, _("Manage helpdesk cases"));
         $security_areas['SA_CRM_HELPDESK_ADMIN'] = array(SA_CRM_HELPDESK_ADMIN, _("Administer helpdesk"));
@@ -39,7 +41,7 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     }
     public function getModuleConstants(&$data, $opts = null) {
         $data['constants'] = array(
-            'SS_ksf_FA_CRM_Helpdesk' => SS_ksf_FA_CRM_Helpdesk,
+            'SS_CRM' => SS_CRM,
             'SA_CRM_HELPDESK_VIEW' => SA_CRM_HELPDESK_VIEW,
             'SA_CRM_HELPDESK_MANAGE' => SA_CRM_HELPDESK_MANAGE,
             'SA_CRM_HELPDESK_ADMIN' => SA_CRM_HELPDESK_ADMIN,
