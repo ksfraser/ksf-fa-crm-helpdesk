@@ -7,6 +7,7 @@ if (file_exists($autoload_path)) { require_once $autoload_path; }
 require_once __DIR__ . '/includes/common.inc';
 require_once __DIR__ . '/includes/events.inc';
 use ksfraser\RelatedTo\DTO\RelatedRecordDto;
+use ksfraser\FrontAccounting\Common\Traits\WorkflowHooksTrait;
 if (!defined('SS_KSF_CRM')) {
     define('SS_KSF_CRM', 114 << 8);
 }
@@ -16,7 +17,8 @@ if (!defined('SA_KSF_CRM_HELPDESK_VIEW')) {
     define('SA_KSF_CRM_HELPDESK_ADMIN', SS_KSF_CRM | 44);
 }
 class hooks_ksf_FA_CRM_Helpdesk extends hooks {
-    const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST');
+    use WorkflowHooksTrait;
+    const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST', 'authorize', 'helpdesk_before_save', 'helpdesk_after_save', 'helpdesk_before_delete', 'helpdesk_after_delete');
     var $module_name = 'ksf_FA_CRM_Helpdesk';
     var $version = '1.0.0';
     function install_tabs($app) { }
@@ -34,6 +36,7 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
         $this->update_databases($company, array(
             '0_ksf_crm_helpdesk_cases.sql' => array('ksf_crm_helpdesk_cases'),
         ), false);
+        $this->registerWorkflowType('helpdesk', 'ksf_fa_crm_helpdesk');
         return true;
     }
     private function ensure_composer_dependencies() {
@@ -106,5 +109,136 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
         $service = new \Ksfraser\FrontAccounting\CRM\Helpdesk\Service\HelpdeskService();
         $data['result'] = $service->listAll();
         return null;
+    }
+    public function authorize(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        if (!isset($data['action'])) {
+            return null;
+        }
+        $userId = isset($data['user_id']) ? (int) $data['user_id'] : 0;
+        $action = (string) $data['action'];
+        $resId  = isset($data['resource_id']) ? (int) $data['resource_id'] : null;
+        if ($userId <= 0) {
+            return null;
+        }
+        $this->logRbacCheck($userId, $action, 'helpdesk', $resId);
+        if ($action === 'create') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_MANAGE');
+        }
+        if ($resId !== null) {
+            return $this->checkRecordAccess($userId, $action, $resId);
+        }
+        if ($action === 'view' || $action === 'list') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_VIEW');
+        }
+        if ($action === 'edit') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_MANAGE');
+        }
+        if ($action === 'delete') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_ADMIN');
+        }
+        return null;
+    }
+    private function checkRecordAccess(int $userId, string $action, int $recordId) {
+        global $db;
+        if (!$db) {
+            return null;
+        }
+        if ($action === 'delete') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_ADMIN');
+        }
+        $row = db_fetch_assoc(db_query(
+            "SELECT owned_by_person_id FROM " . TB_PREF . "ksf_crm_helpdesk_cases
+             WHERE id = " . (int)$recordId,
+            'Cannot read helpdesk case'
+        ));
+        if (!$row) {
+            if ($action === 'delete') {
+                return $this->userHasArea('SA_KSF_CRM_HELPDESK_ADMIN');
+            }
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_VIEW');
+        }
+        $ownerPersonId = $row['owned_by_person_id'] ?? null;
+        if ($ownerPersonId && $ownerPersonId === $userId) {
+            if ($action === 'view' || $action === 'edit') {
+                return $this->userHasArea('SA_KSF_CRM_HELPDESK_VIEW') ||
+                       $this->userHasArea('SA_KSF_CRM_HELPDESK_MANAGE');
+            }
+        }
+        if ($action === 'view') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_VIEW');
+        }
+        if ($action === 'edit') {
+            return $this->userHasArea('SA_KSF_CRM_HELPDESK_MANAGE');
+        }
+        return null;
+    }
+    private function userHasArea(string $area): bool {
+        return function_exists('can_access') && can_access($area);
+    }
+    private function logRbacCheck(int $userId, string $action, string $module, ?int $recordId) {
+        $payload = array(
+            'module'   => $this->module_name,
+            'level'    => 'info',
+            'message'  => 'RBAC check: ' . $action . ' on ' . $module . ' for user ' . $userId,
+            'context'  => array(
+                'action'      => $action,
+                'module'      => $module,
+                'record_id'   => $recordId,
+                'user_id'     => $userId,
+            ),
+            'user_id'  => $userId,
+        );
+        if (function_exists('hook_invoke_all')) {
+            hook_invoke_all('ksf_log', $payload);
+        }
+    }
+    public function helpdesk_before_save(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $payload = $data;
+        $this->fireWorkflowHook('helpdesk', 'before_save', $payload);
+        $this->logHelpdeskAction('helpdesk_before_save', $data);
+        return null;
+    }
+    public function helpdesk_after_save(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $payload = $data;
+        $this->fireWorkflowHook('helpdesk', 'after_save', $payload);
+        $this->logHelpdeskAction('helpdesk_after_save', $data);
+        return null;
+    }
+    public function helpdesk_before_delete(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'before_delete', $data);
+        $this->logHelpdeskAction('helpdesk_before_delete', $data);
+        return null;
+    }
+    public function helpdesk_after_delete(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'after_delete', $data);
+        $this->logHelpdeskAction('helpdesk_after_delete', $data);
+        return null;
+    }
+    private function logHelpdeskAction(string $action, array $data) {
+        $payload = array(
+            'module'   => $this->module_name,
+            'level'    => 'info',
+            'message'  => 'Helpdesk action: ' . $action,
+            'context'  => $data,
+            'user_id'  => isset($data['user_id']) ? (int) $data['user_id'] : 0,
+        );
+        if (function_exists('hook_invoke_all')) {
+            hook_invoke_all('ksf_log', $payload);
+        }
     }
 }
