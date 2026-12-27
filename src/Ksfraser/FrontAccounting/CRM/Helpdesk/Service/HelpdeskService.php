@@ -82,4 +82,70 @@ final class HelpdeskService {
         $transitions = $this->getStateTransitions($fromState);
         return isset($transitions[$toState]);
     }
+
+    /**
+     * Set SLA due date/time for a case.
+     *
+     * @param int $caseId
+     * @param string $dueAt ISO datetime
+     */
+    public function setSlaDueAt(int $caseId, string $dueAt): void {
+        $this->repo->setSlaDueAt($caseId, $dueAt);
+    }
+
+    /**
+     * Resolve a case, requiring resolution notes.
+     *
+     * @param int $caseId
+     * @param string $resolutionNotes
+     * @return bool True when resolved, false when guard fails
+     */
+    public function resolve(int $caseId, string $resolutionNotes): bool {
+        $row = $this->repo->findById($caseId);
+        if ($row === null) {
+            return false;
+        }
+        if ($row['status'] !== 'open' && $row['status'] !== 'in_progress') {
+            return false;
+        }
+        if ($resolutionNotes === '') {
+            return false;
+        }
+        $this->repo->updateState($caseId, 'resolved', date('Y-m-d H:i:s'), $resolutionNotes);
+        helpdesk_case_state_changed((string) $caseId, '', 'resolved', array('resolution_notes' => $resolutionNotes));
+        return true;
+    }
+
+    /**
+     * Reopen a resolved case.
+     *
+     * @param int $caseId
+     * @return bool
+     */
+    public function reopen(int $caseId): bool {
+        $row = $this->repo->findById($caseId);
+        if ($row === null) {
+            return false;
+        }
+        if ($row['status'] !== 'resolved') {
+            return false;
+        }
+        $this->repo->updateState($caseId, 'open', null, null);
+        helpdesk_case_state_changed((string) $caseId, '', 'open', array());
+        return true;
+    }
+
+    /**
+     * Mark SLA breached for overdue accepted/resolved cases.
+     *
+     * @return int Number of cases marked breached
+     */
+    public function markSlaBreached(): int {
+        $now = date('Y-m-d H:i:s');
+        $breached = $this->repo->findSlaOverdue($now);
+        foreach ($breached as $caseId) {
+            $this->repo->markSlaBreached((int) $caseId);
+        }
+        return count($breached);
+    }
 }
