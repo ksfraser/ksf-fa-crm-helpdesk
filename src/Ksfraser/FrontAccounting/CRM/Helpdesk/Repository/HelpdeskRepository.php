@@ -43,11 +43,10 @@ final class HelpdeskRepository {
         $this->dbQuery($sql);
         return $this->dbInsertId();
     }
-    public function updateState(int $caseId, string $status, string $resolvedAt = null, string $resolutionNotes = null): void {
+    public function updateState(int $caseId, string $status, string $resolvedAt = null): void {
         if (!function_exists('db_query') || !defined('TB_PREF')) { return; }
         $sets = ["status = " . $this->escape($status)];
         $sets[] = "resolved_at = " . $this->escape($resolvedAt);
-        $sets[] = "resolution_notes = " . $this->escape($resolutionNotes);
         $sets[] = "updated_at = " . $this->escape(date('Y-m-d H:i:s'));
         $sql = "UPDATE " . TB_PREF . $this->table . " SET " . implode(', ', $sets)
             . " WHERE case_id = " . $this->intVal($caseId);

@@ -18,7 +18,7 @@ if (!defined('SA_KSF_CRM_HELPDESK_VIEW')) {
 }
 class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     use WorkflowHooksTrait;
-    const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST', 'authorize', 'helpdesk_before_save', 'helpdesk_after_save', 'helpdesk_before_delete', 'helpdesk_after_delete');
+    const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST', 'authorize', 'helpdesk_before_save', 'helpdesk_after_save', 'helpdesk_before_delete', 'helpdesk_after_delete', 'helpdesk_before_resolve', 'helpdesk_after_resolve', 'helpdesk_before_reopen', 'helpdesk_after_reopen');
     var $module_name = 'ksf_FA_CRM_Helpdesk';
     var $version = '1.0.0';
     function install_tabs($app) { }
@@ -227,6 +227,38 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
         }
         $this->fireWorkflowHook('helpdesk', 'after_delete', $data);
         $this->logHelpdeskAction('helpdesk_after_delete', $data);
+        return null;
+    }
+    public function helpdesk_before_resolve(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'before_resolve', $data);
+        $this->logHelpdeskAction('helpdesk_before_resolve', $data);
+        return null;
+    }
+    public function helpdesk_after_resolve(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'after_resolve', $data);
+        $this->logHelpdeskAction('helpdesk_after_resolve', $data);
+        return null;
+    }
+    public function helpdesk_before_reopen(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'before_reopen', $data);
+        $this->logHelpdeskAction('helpdesk_before_reopen', $data);
+        return null;
+    }
+    public function helpdesk_after_reopen(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'helpdesk') {
+            return null;
+        }
+        $this->fireWorkflowHook('helpdesk', 'after_reopen', $data);
+        $this->logHelpdeskAction('helpdesk_after_reopen', $data);
         return null;
     }
     private function logHelpdeskAction(string $action, array $data) {
