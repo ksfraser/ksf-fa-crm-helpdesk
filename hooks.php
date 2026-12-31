@@ -21,10 +21,6 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     const RESPONDERS = array('RELATED_TO_FIELDS', 'HELPDESK_RESOLVE', 'HELPDESK_FIELDS', 'HELPDESK_LIST', 'authorize', 'helpdesk_before_save', 'helpdesk_after_save', 'helpdesk_before_delete', 'helpdesk_after_delete', 'helpdesk_before_resolve', 'helpdesk_after_resolve', 'helpdesk_before_reopen', 'helpdesk_after_reopen');
     var $module_name = 'ksf_FA_CRM_Helpdesk';
     var $version = '1.0.0';
-    function __construct() {
-        parent::__construct();
-        $this->registerWorkflowType('helpdesk', 'ksf_fa_crm_helpdesk');
-    }
     function install_tabs($app) { }
     function install_options($app) { }
     function install_access() {
@@ -37,6 +33,7 @@ class hooks_ksf_FA_CRM_Helpdesk extends hooks {
     function activate_extension($company, $check_only = true) {
         if ($check_only) { return true; }
         \ksfraser\FrontAccounting\Common\Utils\ComposerDependencies::ensure(__DIR__);
+        $this->registerWorkflowType('helpdesk', 'ksf_fa_crm_helpdesk');
         $this->update_databases($company, array(
             '0_ksf_crm_helpdesk_cases.sql' => array('ksf_crm_helpdesk_cases'),
         ), false);
